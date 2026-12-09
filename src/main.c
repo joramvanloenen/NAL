@@ -15,8 +15,10 @@ static uint8_t px,py,frame,old,turn,paused,charge=99,found,message_mode;
 static uint8_t talking, speaker, door_hint;
 static uint16_t worker_pos[32],worker_home[32],worker_goal[32];
 static uint8_t worker_state[32],worker_wait[32],worker_turn;
-/* Packed 3-bit routing marks: one byte per cell would exceed DMG RAM. */
+/* Shared 3-bit reverse routing field. One worker builds a route at a time. */
 static uint8_t route_bits[1152];
+static uint8_t route_owner=255,route_phase,route_changed;
+static uint16_t route_cursor,route_target;
 static uint16_t rng=0x9a71,births,highest=1;
 static const int8_t dx[]={0,1,0,-1},dy[]={-1,0,1,0};
 static const unsigned char tiles[]={0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,255,255,255,129,129,255,255,255,255,255,255,129,129,255,255,255,0,0,126,126,126,70,126,126,0,126,126,255,0,129,0,129,255,255,255,129,199,185,215,169,199,185,255,129,255,255,0,129,0,0,60,60,90,102,90,102,90,102,60,60,24,24,0,0,255,255,255,129,255,189,255,165,255,189,255,129,255,255,0,129,24,24,60,36,60,60,24,24,60,60,60,60,36,36,36,36,0,0,126,126,66,126,66,126,66,126,126,126,66,66,0,0,24,24,60,36,60,60,24,24,126,126,60,60,36,36,66,66,0,0,60,60,126,126,126,90,126,126,126,126,90,90,0,0,0,0,0,24,24,60,60,102,24,60,0,24,0,0,0,0,255,255,255,129,199,185,199,185,207,185,199,185,255,129,255,255,0,0,0,0,0,0,255,255,255,0,0,0,0,0,0,0,0,0,126,126,66,126,66,126,126,126,0,66,0,66,0,0,255,255,255,129,255,129,255,129,255,145,255,129,255,129,255,255,126,126,126,70,126,126,70,126,86,86,126,70,126,126,0,0,255,255,255,129,255,189,255,165,231,189,255,189,255,129,255,255,0,0,255,255,0,255,255,255,255,0,255,255,0,255,255,255,127,127,93,119,93,119,93,119,93,119,93,119,93,119,127,127,0,0,0,0,0,0,255,255,255,0,0,0,0,0,0,0,24,16,24,16,24,16,24,16,24,16,24,16,24,16,24,16,0,0,255,255,128,255,128,255,128,255,255,255,128,128,0,0,0,0,255,255,125,255,125,199,125,255,255,255,1,1,0,0,126,126,66,126,66,126,66,126,66,126,66,126,66,126,66,126,66,126,126,126,126,70,126,126,66,126,66,126,126,126,0,0,60,60,126,66,66,126,126,126,60,60,24,24,36,36,0,0,60,60,126,70,126,126,60,60,126,126,66,126,60,60,0,0};
@@ -29,13 +31,41 @@ static uint16_t gap(uint16_t a,uint16_t b){int16_t x=(int16_t)(a%W)-(b%W),y=(int
 static uint16_t neighbor(uint16_t p,uint8_t d){uint8_t x=p%W,y=p/W;if((d==0&&!y)||(d==1&&x==W-1)||(d==2&&y==H-1)||(d==3&&!x))return 65535;return idx(x+dx[d],y+dy[d]);}
 static uint8_t route_get(uint16_t p){uint16_t bit=p*3,b=bit>>3;uint8_t shift=bit&7;uint16_t v=route_bits[b];if(shift>5)v|=(uint16_t)route_bits[b+1]<<8;return (v>>shift)&7;}
 static void route_set(uint16_t p,uint8_t n){uint16_t bit=p*3,b=bit>>3;uint8_t shift=bit&7;uint16_t v=route_bits[b];if(shift>5)v|=(uint16_t)route_bits[b+1]<<8;v=(v&~((uint16_t)7<<shift))|((uint16_t)n<<shift);route_bits[b]=(uint8_t)v;if(shift>5)route_bits[b+1]=(uint8_t)(v>>8);}
-/* Bounded greedy search with obstacle-following fallback. Route marks prevent loops. */
-static uint16_t next_worker(uint8_t i,uint16_t target){uint16_t p=worker_pos[i],q,best=p,score=65535,cost;uint8_t d,j,blocked;
-for(d=0;d<4;d++){q=neighbor(p,d);if(q==65535||!walkable(q)||q==idx(px,py))continue;blocked=0;for(j=0;j<NPC_COUNT;j++)if(j!=i&&worker_pos[j]==q)blocked=1;for(j=0;j<N;j++)if(e[j].alive&&idx(e[j].x,e[j].y)==q)blocked=1;if(blocked)continue;cost=gap(q,target)*8+route_get(q)*64;if(cost<score){score=cost;best=q;}}
-if(best!=p){uint8_t n=route_get(p);if(n<7)route_set(p,n+1);if(map[best]==14)map[best]=11;}return best;}
+/* Reverse flood fill: 0 unvisited, 1..4 direction toward destination, 5 destination.
+   Scan incrementally to keep the handheld responsive. */
+static uint8_t route_slice(uint16_t source){
+uint8_t n,d;uint16_t p,q;uint8_t count=0;
+while(count++<48){
+p=route_cursor++;n=route_get(p);
+if(n){for(d=0;d<4;d++){q=neighbor(p,d);if(q!=65535&&!route_get(q)&&walkable(q)){route_set(q,((d+2)&3)+1);route_changed=1;}}}
+if(route_get(source))return 1;
+if(route_cursor>=W*H){route_cursor=0;if(!route_changed)return 2;route_changed=0;}
+}return 0;}
+static uint16_t next_worker(uint8_t i,uint16_t target){uint16_t p=worker_pos[i],q;uint8_t n,j;
+if(route_owner!=i||route_target!=target){route_owner=i;route_target=target;route_cursor=0;route_changed=0;route_phase=0;memset(route_bits,0,sizeof(route_bits));route_set(target,5);}
+if(!route_phase)route_phase=route_slice(p);
+if(route_phase!=1)return p;
+n=route_get(p);if(!n||n>4)return p;q=neighbor(p,n-1);
+if(q==65535||q==idx(px,py))return p;
+for(j=0;j<NPC_COUNT;j++)if(j!=i&&worker_pos[j]==q)return p;
+for(j=0;j<N;j++)if(e[j].alive&&idx(e[j].x,e[j].y)==q)return p;
+if(map[q]==14)map[q]=11;return q;}
 static uint16_t coffee_target(uint16_t p){uint16_t k,q,best=65535,score=65535,distance;uint8_t d;for(k=0;k<W*H;k++)if(map[k]==15)for(d=0;d<4;d++){q=neighbor(k,d);if(q!=65535&&walkable(q)){distance=gap(p,q);if(distance<score){score=distance;best=q;}}}return best;}
 static void workers_init(void){uint8_t i,j,used;uint16_t k,best,score,distance,p;for(i=0;i<NPC_COUNT;i++){worker_pos[i]=npc_pos[i];worker_home[i]=npc_pos[i];map[npc_pos[i]]=0;}for(i=0;i<NPC_COUNT;i++){p=worker_pos[i];best=p;score=65535;for(k=0;k<W*H;k++)if(map[k]==25){used=0;for(j=0;j<i;j++)if(worker_home[j]==k)used=1;if(!used){distance=gap(p,k);if(distance<score){score=distance;best=k;}}}worker_home[i]=best;worker_goal[i]=best;worker_state[i]=3;worker_wait[i]=20+(rnd()%80);}}
-static void workers_step(void){uint8_t i;if(!NPC_COUNT)return;i=worker_turn;if(++worker_turn>=NPC_COUNT)worker_turn=0;if(worker_wait[i]){worker_wait[i]--;return;}if(worker_state[i]==0){worker_goal[i]=coffee_target(worker_pos[i]);if(worker_goal[i]==65535){worker_wait[i]=80;return;}worker_state[i]=1;memset(route_bits,0,sizeof(route_bits));}else if(worker_state[i]==2){worker_goal[i]=worker_home[i];worker_state[i]=3;memset(route_bits,0,sizeof(route_bits));}if(worker_pos[i]==worker_goal[i]){if(worker_state[i]==1){worker_state[i]=2;worker_wait[i]=12;}else if(worker_state[i]==3){worker_state[i]=0;worker_wait[i]=40+rnd()%80;}return;}worker_pos[i]=next_worker(i,worker_goal[i]);}
+static void workers_step(void){uint8_t i,j;uint16_t before;
+if(!NPC_COUNT)return;
+for(j=0;j<NPC_COUNT;j++)if(worker_wait[j])worker_wait[j]--;
+if(route_owner!=255)i=route_owner;else{
+i=worker_turn;if(++worker_turn>=NPC_COUNT)worker_turn=0;
+if(worker_wait[i])return;
+}
+if(worker_state[i]==0){worker_goal[i]=coffee_target(worker_pos[i]);if(worker_goal[i]==65535){worker_wait[i]=80;route_owner=255;return;}worker_state[i]=1;}
+else if(worker_state[i]==2){worker_goal[i]=worker_home[i];worker_state[i]=3;}
+if(worker_pos[i]==worker_goal[i]){route_owner=255;if(worker_state[i]==1){worker_state[i]=2;worker_wait[i]=12;}else if(worker_state[i]==3){worker_state[i]=0;worker_wait[i]=40+rnd()%80;}return;}
+before=worker_pos[i];worker_pos[i]=next_worker(i,worker_goal[i]);
+if(route_phase==2){route_owner=255;worker_state[i]=0;worker_wait[i]=80;}
+else if(route_phase==1&&before==worker_pos[i]){route_owner=255;worker_wait[i]=10;}
+}
 static int8_t clamp(int16_t v){return v>31?31:v< -31?-31:(int8_t)v;}
 static uint16_t dist(uint8_t x,uint8_t y){return (x>px?x-px:px-x)+(y>py?y-py:py-y);}
 static void spawn(uint8_t i){uint8_t j,x,y;uint16_t k;for(k=0;k<300;k++){x=rnd()%W;y=rnd()%H;if(open(x,y)&&!busy(x,y)){e[i].x=x;e[i].y=y;e[i].alive=1;e[i].energy=100;e[i].trust=0;e[i].gen=1;for(j=0;j<G;j++)e[i].w[j]=(int8_t)(rnd()%17)-8;return;}}}
