@@ -85,7 +85,7 @@ px=OFFICE_SPAWN%W;py=OFFICE_SPAWN/W;
 #endif
 workers_init();for(i=0;i<10;i++)spawn(i);}
 static void talk_screen(uint8_t i){uint8_t x,y;talking=1;speaker=i;DISPLAY_OFF;
-for(y=0;y<18;y++){gotoxy(0,y);printf("                    ");}
+for(y=0;y<18;y++)for(x=0;x<20;x++)set_bkg_tile_xy(x,y,128);move_bkg(0,0);
 set_bkg_data(176,16,npc_portraits[i]);
 for(y=0;y<4;y++)for(x=0;x<4;x++)set_bkg_tile_xy(8+x,2+y,176+y*4+x);
 gotoxy(0,0);printf("YIPP AFTER DARK");
@@ -93,7 +93,20 @@ gotoxy(0,7);printf("%.20s",npc_name[i]);
 gotoxy(0,9);printf("%s",npc_line[i]);
 gotoxy(0,16);printf("A / B  RETURN");
 DISPLAY_ON;}
-static void close_talk(void){talking=0;DISPLAY_OFF;memset(last,255,sizeof(last));draw();for(uint8_t y=15;y<18;y++){gotoxy(0,y);printf("                    ");}DISPLAY_ON;}
+static void close_talk(void){talking=0;DISPLAY_OFF;memset(last,255,sizeof(last));draw();for(uint8_t y=15;y<18;y++)for(uint8_t x=0;x<20;x++)set_bkg_tile_xy(x,y,128);move_bkg(0,0);DISPLAY_ON;}
 static uint8_t try_talk(void){uint8_t i;for(i=0;i<NPC_COUNT;i++)if(dist(worker_pos[i]%W,worker_pos[i]/W)<=1){talk_screen(i);return 1;}return 0;}
 static void interact(uint8_t feed){uint8_t i;for(i=0;i<N;i++)if(e[i].alive&&dist(e[i].x,e[i].y)<=2){if(feed&&charge>=5){charge-=5;e[i].energy=e[i].energy>195?255:e[i].energy+60;if(e[i].trust<247)e[i].trust+=8;/* Reinforce rest near a friendly player. */e[i].w[108]=clamp((int16_t)e[i].w[108]+1);message_mode=1;}else if(!feed){found=i+1;message_mode=2;}return;}if(feed&&charge>=5&&map[idx(px,py)]==0){map[idx(px,py)]=10;charge-=5;message_mode=3;}else message_mode=0;}
-void main(void){uint8_t keys,press,x,y,i;uint16_t pos;DISPLAY_OFF;printf("YIPP AFTER DARK");set_bkg_data(128,33,tiles);memset(last,255,sizeof(last));init();draw();SHOW_BKG;DISPLAY_ON;while(1){wait_vbl_done();frame++;keys=joypad();press=keys&~old;old=keys;if(talking){if(press&(J_A|J_B|J_START))close_talk();continue;}if(press&J_START)paused=!paused;if(!paused){if((frame&7)==0){x=px;y=py;if(keys&J_LEFT)x--;else if(keys&J_RIGHT)x++;else if(keys&J_UP)y--;else if(keys&J_DOWN)y++;if(x<W&&y<H){if(map[idx(x,y)]==14)map[idx(x,y)]=11;else if(map[idx(x,y)]==32)map[idx(x,y)]=31;}if(open(x,y)&&((x==px&&y==py)||!busy(x,y))){px=x;py=y;}}if(press&J_A){if(try_talk())continue;interact(1);}if(press&J_B){if(try_talk())continue;interact(0);}if(press&J_SELECT){message_mode=0;found=0;}if((frame&3)==0)workers_step();step(turn);if(++turn==N)turn=0;if((frame&15)==0){pos=(uint16_t)(rnd()%H)*W+rnd()%W;if(map[pos]==0)map[pos]=10;if(charge<99)charge++;}if((frame&127)==0){for(i=0;i<N;i++)if(e[i].alive)break;if(i==N)spawn(0);}}if((frame&15)==0)set_bkg_data(155,1,water_anim+((frame>>4)&3)*16);if((frame&3)==0)draw();if((frame&15)==0){gotoxy(0,15);printf("02:13 GEN:%05u    ",highest);gotoxy(0,16);printf("CHARGE:%02u B:%05u   ",charge,births);gotoxy(0,17);if(paused)printf("PAUSED              ");else if(message_mode==2&&found&&e[found-1].alive)printf("E:%02u TRUST:%03u      ",found,e[found-1].trust);else if(message_mode==1)printf("IT REMEMBERS YOU    ");else if(message_mode==3)printf("SIGNAL PLANTED      ");else printf("A TALK/FEED B SCAN  ");}}}
+/* Console wraps at column 20 and scrolls the background on row 17.
+   Never write the final column via printf; explicitly clear it instead. */
+static void draw_hud(void){
+gotoxy(0,15);printf("02:13 GEN:%05u    ",highest);
+gotoxy(0,16);printf("CHARGE:%02u B:%05u  ",charge,births);
+gotoxy(0,17);
+if(paused)printf("PAUSED             ");
+else if(message_mode==2&&found&&e[found-1].alive)printf("E:%02u TRUST:%03u     ",found,e[found-1].trust);
+else if(message_mode==1)printf("IT REMEMBERS YOU   ");
+else if(message_mode==3)printf("SIGNAL PLANTED     ");
+else printf("A TALK/FEED B SCAN ");
+set_bkg_tile_xy(19,15,128);set_bkg_tile_xy(19,16,128);set_bkg_tile_xy(19,17,128);
+}
+void main(void){uint8_t keys,press,x,y,i;uint16_t pos;DISPLAY_OFF;printf("YIPP AFTER DARK");set_bkg_data(128,33,tiles);memset(last,255,sizeof(last));init();draw();SHOW_BKG;DISPLAY_ON;while(1){wait_vbl_done();frame++;keys=joypad();press=keys&~old;old=keys;if(talking){if(press&(J_A|J_B|J_START))close_talk();continue;}if(press&J_START)paused=!paused;if(!paused){if((frame&7)==0){x=px;y=py;if(keys&J_LEFT)x--;else if(keys&J_RIGHT)x++;else if(keys&J_UP)y--;else if(keys&J_DOWN)y++;if(x<W&&y<H){if(map[idx(x,y)]==14)map[idx(x,y)]=11;else if(map[idx(x,y)]==32)map[idx(x,y)]=31;}if(open(x,y)&&((x==px&&y==py)||!busy(x,y))){px=x;py=y;}}if(press&J_A){if(try_talk())continue;interact(1);}if(press&J_B){if(try_talk())continue;interact(0);}if(press&J_SELECT){message_mode=0;found=0;}if((frame&3)==0)workers_step();step(turn);if(++turn==N)turn=0;if((frame&15)==0){pos=(uint16_t)(rnd()%H)*W+rnd()%W;if(map[pos]==0)map[pos]=10;if(charge<99)charge++;}if((frame&127)==0){for(i=0;i<N;i++)if(e[i].alive)break;if(i==N)spawn(0);}}if((frame&15)==0)set_bkg_data(155,1,water_anim+((frame>>4)&3)*16);if((frame&3)==0)draw();if((frame&15)==0){draw_hud();}}}
