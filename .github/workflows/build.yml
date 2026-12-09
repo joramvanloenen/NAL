@@ -1,0 +1,18 @@
+name: Build NAL ROM
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GBDK
+        run: |
+          curl -fL https://github.com/gbdk-2020/gbdk-2020/releases/download/4.3.0/gbdk-linux64.tar.gz -o /tmp/gbdk.tar.gz
+          tar -xzf /tmp/gbdk.tar.gz -C /tmp
+      - name: Compile
+        run: make GBDK=/tmp/gbdk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NAL-ROM
+          path: NAL.gb
+          if-no-files-found: error
