@@ -1,23 +1,19 @@
-# NAL — Neural Artificial Life
+# YIPP — After Dark / NAL Engine
 
-An offline artificial-life laboratory for the original Game Boy, written in C with GBDK-2020. Organisms use inherited, mutable integer neural networks, not scripted navigation.
+A nighttime office adventure for the original Game Boy. Digital entities use mutable 8/8/5 integer neural networks, inherited weights and energy-driven reproduction. Player interactions change trust and reinforce a neural bias. The original NAL petri-dish prototype is preserved in src/lab.c.
 
-## Controls
+## Play
 
-- D-pad: move laboratory cursor
-- A: add food at cursor
-- B: toggle a hazard at cursor
-- SELECT: cycle mutation rate (threshold out of 256)
-- START: pause/resume
+D-pad: walk. A: feed nearby entity or plant an energy signal (uses charge). B: scan nearby entity. SELECT: dismiss scan. START: pause. Charge regenerates slowly. Entities move, consume signals, reproduce and expire independently.
 
-Organisms consume energy, eat food, reproduce and die. Their brains choose movement or rest. A population extinction restarts with random founders. No hardware modifications required.
+## Office editor
 
-## Build and install
+The static browser editor lives in docs/index.html. Enable GitHub Pages under Settings > Pages > Deploy from a branch > main > /docs. The expected address is https://joramvanloenen.github.io/NAL/ . Alternatively download docs/index.html and open it locally. Paint tiles or stamp rooms, export JSON for editable backups, and export office.h to replace src/office.h through GitHub. A push triggers a fresh ROM build. Layout is currently 20 by 15 tiles; people are static placeholders, not named AI colleagues. The starter map is fictional. Do not commit private office information without permission.
 
-Install [GBDK-2020](https://github.com/gbdk-2020/gbdk-2020/releases), then run `make GBDK=/path/to/gbdk`. On Windows use `C:\\gbdk\\bin\\lcc.exe -o NAL.gb src/main.c`.
+## ROM
 
-GitHub Actions builds `NAL.gb` as a downloadable artifact on pushes. Open Actions, select a successful Build NAL ROM run, download NAL-ROM, extract it, and copy NAL.gb into your handheld's GB folder. Regenerate the stock firmware game index if needed.
+Open GitHub Actions and download the YIPP-AfterDark-ROM artifact from a successful build. Extract YIPP_AfterDark.gb to the handheld GB folder and regenerate its game index. Local build: make GBDK=/path/to/gbdk. The original prototype is still available via make NAL.gb GBDK=/path/to/gbdk.
 
-## Status
+## Current limitations
 
-Initial prototype: 24 organisms, fixed-point 8/8/5 neural network (117 parameters), mutation and environmental editing. Persistence, brain inspection and external sensors are future work. No hardware benchmark yet.
+Single-screen office, simple placeholder art and neural entity behavior; no persistent saves, generated dialogue, named staff, or sensors yet. Runtime hardware testing is still needed.
