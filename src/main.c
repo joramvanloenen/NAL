@@ -16,7 +16,7 @@ static uint8_t talking, speaker, door_hint;
 static uint16_t worker_pos[32],worker_home[32],worker_goal[32];
 static uint8_t worker_state[32],worker_wait[32],worker_turn;
 /* Shared 3-bit reverse routing field. One worker builds a route at a time. */
-static uint8_t route_bits[1152];
+static uint8_t route_bits[(W*H*3+7)/8];
 static uint8_t route_owner=255,route_phase,route_changed;
 static uint16_t route_cursor,route_target;
 static uint16_t rng=0x9a71,births,highest=1;
@@ -52,7 +52,7 @@ for(j=0;j<NPC_COUNT;j++)if(j!=i&&worker_pos[j]==q)return p;
 for(j=0;j<N;j++)if(e[j].alive&&idx(e[j].x,e[j].y)==q)return p;
 if(map[q]==14)map[q]=11;return q;}
 static uint16_t coffee_target(uint16_t p){uint16_t k,q,best=65535,score=65535,distance;uint8_t d;for(k=0;k<W*H;k++)if(map[k]==15)for(d=0;d<4;d++){q=neighbor(k,d);if(q!=65535&&walkable(q)){distance=gap(p,q);if(distance<score){score=distance;best=q;}}}return best;}
-static void workers_init(void){uint8_t i,j,used;uint16_t k,best,score,distance,p;for(i=0;i<NPC_COUNT;i++){worker_pos[i]=npc_pos[i];worker_home[i]=npc_pos[i];map[npc_pos[i]]=0;}for(i=0;i<NPC_COUNT;i++){p=worker_pos[i];best=p;score=65535;for(k=0;k<W*H;k++)if(map[k]==25){used=0;for(j=0;j<i;j++)if(worker_home[j]==k)used=1;if(!used){distance=gap(p,k);if(distance<score){score=distance;best=k;}}}worker_home[i]=best;worker_goal[i]=best;worker_state[i]=3;worker_wait[i]=20+(rnd()%80);}}
+static void workers_init(void){uint8_t i,j,used;uint16_t k,best,score,distance,p;for(i=0;i<NPC_COUNT;i++){worker_pos[i]=npc_pos[i];worker_home[i]=npc_pos[i];if(map[npc_pos[i]]==6)map[npc_pos[i]]=0;}for(i=0;i<NPC_COUNT;i++){p=worker_pos[i];best=p;score=65535;for(k=0;k<W*H;k++)if(map[k]==25){used=0;for(j=0;j<i;j++)if(worker_home[j]==k)used=1;if(!used){distance=gap(p,k);if(distance<score){score=distance;best=k;}}}worker_home[i]=best;worker_goal[i]=best;worker_state[i]=3;worker_wait[i]=20+(rnd()%80);}}
 static void workers_step(void){uint8_t i,j;uint16_t before;
 if(!NPC_COUNT)return;
 for(j=0;j<NPC_COUNT;j++)if(worker_wait[j])worker_wait[j]--;
@@ -79,7 +79,11 @@ for(y=0;y<15;y++)for(x=0;x<20;x++)image[(uint16_t)y*20+x]=map[idx(x+ox,y+oy)];
 for(i=0;i<N;i++)if(e[i].alive&&e[i].x>=ox&&e[i].x<ox+20&&e[i].y>=oy&&e[i].y<oy+15)image[(uint16_t)(e[i].y-oy)*20+e[i].x-ox]=9;
 for(i=0;i<NPC_COUNT;i++){x=worker_pos[i]%W;y=worker_pos[i]/W;if(x>=ox&&x<ox+20&&y>=oy&&y<oy+15)image[(uint16_t)(y-oy)*20+x-ox]=worker_state[i]==0&&map[worker_pos[i]]==25?26:6;}image[(uint16_t)(py-oy)*20+px-ox]=8;
 for(y=0;y<15;y++)for(x=0;x<20;x++){k=(uint16_t)y*20+x;if(image[k]!=last[k]){set_bkg_tile_xy(x,y,128+image[k]);last[k]=image[k];}}}
-static void init(void){uint16_t k;uint8_t i;memcpy(map,office_layout,sizeof(map));px=1;py=1;for(k=0;k<W*H;k++)if(map[k]==8){px=k%W;py=k/W;map[k]=0;}workers_init();for(i=0;i<10;i++)spawn(i);}
+static void init(void){uint16_t k;uint8_t i;memcpy(map,office_layout,sizeof(map));px=1;py=1;for(k=0;k<W*H;k++)if(map[k]==8){px=k%W;py=k/W;map[k]=0;}
+#ifdef OFFICE_LAYERED
+px=OFFICE_SPAWN%W;py=OFFICE_SPAWN/W;
+#endif
+workers_init();for(i=0;i<10;i++)spawn(i);}
 static void talk_screen(uint8_t i){uint8_t x,y;talking=1;speaker=i;DISPLAY_OFF;
 for(y=0;y<18;y++){gotoxy(0,y);printf("                    ");}
 set_bkg_data(160,16,npc_portraits[i]);
