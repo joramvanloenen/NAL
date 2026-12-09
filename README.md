@@ -8,7 +8,7 @@ D-pad: walk. A: feed nearby entity or plant an energy signal (uses charge). B: s
 
 ## Office editor
 
-The static browser editor lives in docs/index.html. Enable GitHub Pages under Settings > Pages > Deploy from a branch > main > /docs. The expected address is https://joramvanloenen.github.io/NAL/ . Alternatively download docs/index.html and open it locally. Paint tiles or stamp rooms, export JSON for editable backups, and export office.h to replace src/office.h through GitHub. A push triggers a fresh ROM build. Layout is currently 20 by 15 tiles; people are static placeholders, not named AI colleagues. The starter map is fictional. Do not commit private office information without permission.
+The static browser editor lives in docs/index.html. Enable GitHub Pages under Settings > Pages > Deploy from a branch > main > /docs. The expected address is https://joramvanloenen.github.io/NAL/ . Alternatively download docs/index.html and open it locally. Paint tiles or stamp rooms, export JSON for editable backups, and export office.h to replace src/office.h through GitHub. A push triggers a fresh ROM build. Layout is currently 64 by 48 tiles with a camera-following 20 by 15 viewport. The editor supports zoom and migration of original maps. The layout; people are static placeholders, not named AI colleagues. The starter map is fictional. Do not commit private office information without permission.
 
 ## ROM
 
@@ -16,4 +16,4 @@ Open GitHub Actions and download the YIPP-AfterDark-ROM artifact from a successf
 
 ## Current limitations
 
-Single-screen office, simple placeholder art and neural entity behavior; no persistent saves, generated dialogue, named staff, or sensors yet. Runtime hardware testing is still needed.
+Scrolling office, simple placeholder art and neural entity behavior; no persistent saves, generated dialogue, named staff, or sensors yet. Runtime hardware testing is still needed.
