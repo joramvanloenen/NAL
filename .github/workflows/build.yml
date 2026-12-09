@@ -1,4 +1,4 @@
-name: Build NAL ROM
+name: Build After Dark ROM
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -13,6 +13,6 @@ jobs:
         run: make GBDK=/tmp/gbdk
       - uses: actions/upload-artifact@v4
         with:
-          name: NAL-ROM
-          path: NAL.gb
+          name: YIPP-AfterDark-ROM
+          path: YIPP_AfterDark.gb
           if-no-files-found: error
